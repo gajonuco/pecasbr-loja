@@ -29,6 +29,5 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Testes (falhas pré-existentes — ver gajonuco/pecasbr-api#67; não bloqueia ainda)
+      - name: Testes
         run: npm test -- --watch=false --browsers=ChromeHeadless
-        continue-on-error: true

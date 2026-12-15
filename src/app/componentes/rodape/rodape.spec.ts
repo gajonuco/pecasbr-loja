@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Rodape } from './rodape';
 
@@ -8,7 +9,8 @@ describe('Rodape', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [Rodape]
+      imports: [Rodape],
+      providers: [provideTranslateService()]
     })
     .compileComponents();
 
