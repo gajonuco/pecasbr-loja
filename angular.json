@@ -98,6 +98,9 @@
               "zone.js",
               "zone.js/testing"
             ],
+            "define": {
+              "global": "window"
+            },
             "tsConfig": "tsconfig.spec.json",
             "assets": [
               {
