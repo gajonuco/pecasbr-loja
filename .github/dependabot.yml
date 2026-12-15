@@ -1,0 +1,43 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      # @angular/* precisa subir junto (minor e patch): versões divergentes
+      # entre pacotes do próprio Angular quebram o build.
+      angular:
+        patterns:
+          - "@angular/*"
+        update-types:
+          - "patch"
+          - "minor"
+      # Demais dependências: só patch é agrupado. Minor vem em PR próprio.
+      npm-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+    ignore:
+      # Versão maior de qualquer dependência vira issue própria, planejada.
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+      # TypeScript precisa ficar na faixa suportada pelo compilador do
+      # Angular; minor sobe por issue planejada, não pelo Dependabot.
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-minor"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "ci(deps)"
