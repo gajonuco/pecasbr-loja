@@ -28,7 +28,7 @@
       <!-- Lista de itens -->
       <div class="itens-lista">
 
-        @for (ITEM of pedido.itensPedido; track ITEM.peca.id) {
+        @for (ITEM of pedido.itensPedido; track $index; let indice = $index) {
           <article class="item-linha">
 
             <!-- Imagem -->
@@ -62,7 +62,7 @@
                 </div>
               }
 
-              <button class="btn-remover" (click)="removerItem(ITEM.peca.id)"
+              <button class="btn-remover" (click)="removerItem(indice)"
                 [attr.aria-label]="'carrinho.remover' | translate">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
                   <polyline points="3 6 5 6 21 6"/>

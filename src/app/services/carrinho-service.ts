@@ -5,6 +5,11 @@ import { PecaVariacao } from '../model/PecaVariacao';
 import { ItemPedido } from '../model/ItemPedido';
 import { Pedido } from '../model/Pedido';
 
+export type ResultadoRemocao =
+  | { status: 'removido'; nome: string; quantidadeRemovida: number; quantidadeRestante: number }
+  | { status: 'variacao_ambigua' | 'variacao_nao_encontrada'; nome: string; variacoes: string[] }
+  | { status: 'nao_encontrado' | 'quantidade_invalida' };
+
 @Injectable({
   providedIn: 'root'
 })
@@ -12,16 +17,7 @@ export class CarrinhoService {
   private numberOfItens: BehaviorSubject<number>;
 
   constructor() {
-
-    const carrinhoString = localStorage.getItem("AdicionarCarrinho");
-    let quantidade = 0;
-
-    if (carrinhoString) {
-      const pedido = JSON.parse(carrinhoString);
-      quantidade = pedido.itensPedido.length;
-    }
-
-    this.numberOfItens = new BehaviorSubject<number>(quantidade);
+    this.numberOfItens = new BehaviorSubject<number>(this.lerPedido()?.itensPedido.length ?? 0);
   }
 
   public getNumberOfItens() {
@@ -32,17 +28,20 @@ export class CarrinhoService {
     this.numberOfItens.next(qtd);
   }
 
-    public adicionarItem(
+  public lerPedido(): Pedido | null {
+    const carrinhoString = localStorage.getItem('AdicionarCarrinho');
+    return carrinhoString ? JSON.parse(carrinhoString) : null;
+  }
+
+  public adicionarItem(
     peca: Peca,
     quantidade: number,
     variacao?: PecaVariacao,
     cor?: string,
     tamanho?: string
   ): ItemPedido {
-    const carrinhoString = localStorage.getItem("AdicionarCarrinho");
-    const pedido: Pedido = carrinhoString
-      ? JSON.parse(carrinhoString)
-      : Object.assign(new Pedido(), { itensPedido: [], valorTotal: 0 });
+    const pedido: Pedido = this.lerPedido()
+      ?? Object.assign(new Pedido(), { itensPedido: [], valorTotal: 0 });
 
     const item = new ItemPedido();
     item.qtdtItem = quantidade;
@@ -57,12 +56,106 @@ export class CarrinhoService {
     pedido.itensPedido.push(item);
     pedido.valorTotal = (pedido.valorTotal ?? 0) + item.precoTotal;
 
-    localStorage.setItem("AdicionarCarrinho", JSON.stringify(pedido));
-    this.atualizarQuantidade(pedido.itensPedido.length);
+    this.salvar(pedido);
 
     return item;
   }
+
+  /**
+   * Remove um produto do carrinho, total ou parcialmente. Sem quantidade,
+   * remove tudo o que houver da variação encontrada. Se cor e tamanho não
+   * bastarem para identificar uma única variação, nada é alterado.
+   */
+  public removerItem(
+    pecaId: number,
+    quantidade?: number | null,
+    cor?: string | null,
+    tamanho?: string | null
+  ): ResultadoRemocao {
+    if (quantidade != null && quantidade <= 0) {
+      return { status: 'quantidade_invalida' };
+    }
+
+    const pedido = this.lerPedido();
+    const doProduto = pedido?.itensPedido.filter(item => item.peca.id === pecaId) ?? [];
+    if (!pedido || doProduto.length === 0) {
+      return { status: 'nao_encontrado' };
+    }
+
+    const nome = doProduto[0].peca.nome;
+    const candidatos = doProduto.filter(item =>
+      this.confere(item.corEscolhida, cor) && this.confere(item.tamanhoEscolhido, tamanho));
+
+    if (candidatos.length === 0) {
+      return { status: 'variacao_nao_encontrada', nome, variacoes: this.descreverVariacoes(doProduto) };
+    }
+
+    const variacoes = this.descreverVariacoes(candidatos);
+    if (variacoes.length > 1) {
+      return { status: 'variacao_ambigua', nome, variacoes };
+    }
+
+    // A mesma variação pode ocupar mais de uma linha (adicionada duas vezes).
+    const disponivel = candidatos.reduce((total, item) => total + item.qtdtItem, 0);
+    const quantidadeRemovida = Math.min(quantidade ?? disponivel, disponivel);
+    let falta = quantidadeRemovida;
+
+    for (const item of candidatos) {
+      const retirar = Math.min(falta, item.qtdtItem);
+      item.qtdtItem -= retirar;
+      item.precoTotal = item.precoUnitario * item.qtdtItem;
+      falta -= retirar;
+    }
+
+    pedido.itensPedido = pedido.itensPedido.filter(item => item.qtdtItem > 0);
+    this.recalcularTotal(pedido);
+    this.salvar(pedido);
+
+    return {
+      status: 'removido',
+      nome,
+      quantidadeRemovida,
+      quantidadeRestante: disponivel - quantidadeRemovida
+    };
+  }
+
+  /** Remove exatamente a linha escolhida na tela do carrinho. */
+  public removerLinha(indice: number): ItemPedido | undefined {
+    const pedido = this.lerPedido();
+    if (!pedido) {
+      return undefined;
+    }
+
+    const [removido] = pedido.itensPedido.splice(indice, 1);
+    this.recalcularTotal(pedido);
+    this.salvar(pedido);
+
+    return removido;
+  }
+
+  private confere(valorDoItem?: string, filtro?: string | null): boolean {
+    return !filtro?.trim() || this.normalizar(valorDoItem) === this.normalizar(filtro);
+  }
+
+  private normalizar(valor?: string): string {
+    return (valor ?? '').trim().toLocaleLowerCase('pt-BR');
+  }
+
+  private descreverVariacoes(itens: ItemPedido[]): string[] {
+    const descricoes = itens.map(item => [
+      item.corEscolhida ? `cor ${item.corEscolhida}` : '',
+      item.tamanhoEscolhido ? `tamanho ${item.tamanhoEscolhido}` : ''
+    ].filter(Boolean).join(', ') || 'sem variação');
+
+    return [...new Set(descricoes)];
+  }
+
+  private recalcularTotal(pedido: Pedido): void {
+    pedido.valorTotal = pedido.itensPedido.reduce((total, item) => total + item.precoTotal, 0);
+  }
+
+  private salvar(pedido: Pedido): void {
+    localStorage.setItem('AdicionarCarrinho', JSON.stringify(pedido));
+    this.atualizarQuantidade(pedido.itensPedido.length);
+  }
 }
-
-
-
