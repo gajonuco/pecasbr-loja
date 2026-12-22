@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { Pedido } from '../../model/Pedido';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -14,13 +15,14 @@ declare var bootstrap: any;
   templateUrl: './carrinho.html',
   styleUrl: './carrinho.scss'
 })
-export class Carrinho implements OnInit {
+export class Carrinho implements OnInit, OnDestroy {
 
   public pedido!: Pedido;
   public mensagemToast!: string;
   public toastType!: string;
   public vazio!: boolean;
   public toastVisivel: boolean = false;
+  private assinatura?: Subscription;
 
   constructor(private router: Router,
     private carService: CarrinhoService,
@@ -40,40 +42,30 @@ mostrarToast(mensagem: string, tipo: string) {
 }
 
   ngOnInit(): void {
-    const carrinhoString = localStorage.getItem("AdicionarCarrinho");
-    if (carrinhoString) {
-      this.pedido = JSON.parse(carrinhoString)
-      this.vazio = false
-      // for (let i = 0; i < this.pedido.itensPedido.length; i++) {
-      //   if (this.pedido.itensPedido[i].peca.precoPromo > 0) {
-      //     this.pedido.itensPedido[i].precoUnitario = this.pedido.itensPedido[i].peca.precoPromo
-
-      //     console.log("Preco unitario = " + this.pedido.itensPedido[i].precoUnitario)
-      //   }
-      // }
-    } else {
-      this.vazio = true
-    }
-
-
-
+    // Emite na assinatura e a cada mudança, inclusive as feitas pelo chat.
+    this.assinatura = this.carService.getNumberOfItens()
+      .subscribe(() => this.carregarPedido());
   }
-  public removerItem(idProduto: number) {
-    let i: number;
-    for (i = 0; i < this.pedido.itensPedido.length; i++) {
-      if (this.pedido.itensPedido[i].peca.id == idProduto) {
-        this.mensagemToast = "Produto removido -> " + this.pedido.itensPedido[i].peca.nome
-        this.toastType = 'warning'
-        this.mostrarToast(this.mensagemToast, this.toastType);
-        this.pedido.valorTotal -= this.pedido.itensPedido[i].precoTotal
-        this.pedido.itensPedido.splice(i, 1);
-      }
-    }
 
-    localStorage.setItem("AdicionarCarrinho", JSON.stringify(this.pedido));
-    this.carService.atualizarQuantidade(this.pedido.itensPedido.length);
-
+  ngOnDestroy(): void {
+    this.assinatura?.unsubscribe();
   }
+
+  private carregarPedido(): void {
+    const pedido = this.carService.lerPedido();
+    this.vazio = !pedido || pedido.itensPedido.length === 0;
+    if (pedido) {
+      this.pedido = pedido;
+    }
+  }
+
+  public removerItem(indice: number) {
+    const removido = this.carService.removerLinha(indice);
+    if (removido) {
+      this.mostrarToast('Produto removido -> ' + removido.peca.nome, 'warning');
+    }
+  }
+
   public efetivar() {
     if (this.pedido.itensPedido.length > 0) {
       this.router.navigate(['efetivarpedido']);

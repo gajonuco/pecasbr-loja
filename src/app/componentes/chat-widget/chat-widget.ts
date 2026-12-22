@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PecaService } from '../../services/peca-service';
 import { PecaVariacaoServico } from '../../services/peca-variacao-servico';
-import { CarrinhoService } from '../../services/carrinho-service';
+import { CarrinhoService, ResultadoRemocao } from '../../services/carrinho-service';
 import { AcaoSugerida, ResultadoAcao } from '../../model/AgenteMensagem';
 import { PecaVariacao } from '../../model/PecaVariacao';
 import { Peca } from '../../model/Peca';
@@ -56,35 +56,69 @@ export class ChatWidget {
 
     this.agenteService.enviarMensagem(this.sessionId, texto).subscribe({
       next: (resposta) => {
-        if (resposta.resposta?.trim()) {
-          this.mensagens.update(msgs => [...msgs, {
-            autor: 'agente',
-            texto: resposta.resposta
-          }])
-          this.carregando.set(false);
-        }
         if (resposta.acaoSugerida) {
+          // O "Digitando..." continua até o resultado da ação ser respondido.
           this.executarAcaoSugerida(resposta.acaoSugerida);
+          return;
         }
+        this.responder(resposta.resposta?.trim()
+          || 'Não consegui processar sua mensagem agora. Tente novamente.');
       },
       error: (erro) => {
-        const mensagemErro = erro.status === 429
+        this.responder(erro.status === 429
           ? 'Estou com muitas mensagens no momento. Tente novamente em instantes.'
-          : 'Não consegui processar sua mensagem agora. Tente novamente.';
-        this.mensagens.update(msgs => [...msgs, {
-          autor: 'agente',
-          texto: mensagemErro
-        }])
-        this.carregando.set(false);
+          : 'Não consegui processar sua mensagem agora. Tente novamente.');
       }
     })
   }
 
-  private executarAcaoSugerida(acao: AcaoSugerida): void {
-    if (acao.tipo !== 'ADICIONAR_CARRINHO') {
-      return;
-    }
+  private responder(texto: string): void {
+    this.mensagens.update(msgs => [...msgs, { autor: 'agente', texto }]);
+    this.carregando.set(false);
+  }
 
+  private executarAcaoSugerida(acao: AcaoSugerida): void {
+    switch (acao.tipo) {
+      case 'ADICIONAR_CARRINHO':
+        this.executarAdicao(acao);
+        break;
+      case 'REMOVER_CARRINHO':
+        this.executarRemocao(acao);
+        break;
+      default:
+        this.responder('Ainda não consigo executar essa operação.');
+    }
+  }
+
+  private executarRemocao(acao: AcaoSugerida): void {
+    const resultado = this.carrinhoService.removerItem(
+      acao.pecaId, acao.quantidade, acao.cor, acao.tamanho);
+
+    this.enviarResultadoAcao({
+      tipo: 'REMOVER_CARRINHO',
+      sucesso: resultado.status === 'removido',
+      detalhe: this.descreverRemocao(resultado)
+    });
+  }
+
+  private descreverRemocao(resultado: ResultadoRemocao): string {
+    switch (resultado.status) {
+      case 'removido':
+        return resultado.quantidadeRestante > 0
+          ? `${resultado.quantidadeRemovida} unidade(s) de ${resultado.nome} removida(s) do carrinho; restam ${resultado.quantidadeRestante}`
+          : `${resultado.nome} removido do carrinho`;
+      case 'variacao_ambigua':
+        return `Há mais de uma variação de ${resultado.nome} no carrinho (${resultado.variacoes.join('; ')}). É preciso informar qual remover`;
+      case 'variacao_nao_encontrada':
+        return `Essa variação de ${resultado.nome} não está no carrinho. No carrinho há: ${resultado.variacoes.join('; ')}`;
+      case 'nao_encontrado':
+        return 'Esse produto não está no carrinho';
+      case 'quantidade_invalida':
+        return 'A quantidade informada é inválida';
+    }
+  }
+
+  private executarAdicao(acao: AcaoSugerida): void {
     this.pecaService.getPecaPeloId(acao.pecaId).subscribe({
       next: (peca) => {
         if (acao.cor && acao.tamanho) {
@@ -106,7 +140,8 @@ export class ChatWidget {
   }
 
   private finalizarAdicao(peca: Peca, acao: AcaoSugerida, variacao: PecaVariacao | undefined): void {
-    this.carrinhoService.adicionarItem(peca, acao.quantidade, variacao, acao.cor, acao.tamanho);
+    this.carrinhoService.adicionarItem(
+      peca, acao.quantidade ?? 1, variacao, acao.cor ?? undefined, acao.tamanho ?? undefined);
 
     const detalhesVariacao = [acao.cor, acao.tamanho].filter(Boolean).join(', ');
     const detalhe = detalhesVariacao
@@ -123,23 +158,9 @@ export class ChatWidget {
   private enviarResultadoAcao(resultadoAcao: ResultadoAcao): void {
     this.carregando.set(true);
     this.agenteService.enviarResultadoAcao(this.sessionId, resultadoAcao).subscribe({
-      next: (resposta) => {
-        if (resposta.resposta?.trim()) {
-          this.mensagens.update(msgs => [
-            ...msgs,
-            {
-              autor: 'agente',
-              texto: resposta.resposta
-            }
-          ]);
-        }
-
-        this.carregando.set(false);
-      },
-      error: () => {
-        this.mensagens.update(msgs => [...msgs, { autor: 'agente', texto: 'Não consegui confirmar a operação agora.' }]);
-        this.carregando.set(false);
-      }
+      // Sem texto do agente (ou sem resposta), mostra o que de fato aconteceu.
+      next: (resposta) => this.responder(resposta.resposta?.trim() || resultadoAcao.detalhe),
+      error: () => this.responder(resultadoAcao.detalhe)
     });
   }
 }
