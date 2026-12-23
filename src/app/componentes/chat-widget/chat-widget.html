@@ -9,8 +9,12 @@
 
       <div class="chat-mensagens">
         @for (msg of mensagens(); track $index) {
-          <div class="chat-mensagem" [class.cliente]="msg.autor === 'cliente'" [class.agente]="msg.autor === 'agente'">
-            {{ msg.texto }}
+          <div class="chat-mensagem" [class.cliente]="msg.autor === 'cliente'" [class.agente]="msg.autor === 'agente'">{{ msg.texto }}</div>
+        }
+        @if (confirmacaoPendente()) {
+          <div class="chat-confirmacao">
+            <button type="button" class="chat-confirmar" (click)="confirmarEsvaziamento()">Remover todos</button>
+            <button type="button" class="chat-cancelar" (click)="cancelarEsvaziamento()">Cancelar</button>
           </div>
         }
         @if (carregando()) {

@@ -16,8 +16,8 @@ export class AgenteService {
     return this.http.post<AgenteMensagemResponse>(environment.apiURL+"/agente/mensagem", request);
   }
 
-  public enviarResultadoAcao(sessionId: string, resultadoAcao: ResultadoAcao): Observable<AgenteMensagemResponse>{
-    const request: AgenteMensagemRequest = { sessionId, resultadoAcao };
+  public enviarResultadosAcao(sessionId: string, resultadosAcao: ResultadoAcao[]): Observable<AgenteMensagemResponse>{
+    const request: AgenteMensagemRequest = { sessionId, resultadosAcao };
     return this.http.post<AgenteMensagemResponse>(environment.apiURL+"/agente/mensagem", request);
   }
 }
