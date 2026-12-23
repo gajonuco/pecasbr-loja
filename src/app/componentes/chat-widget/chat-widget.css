@@ -53,6 +53,29 @@
   border-radius: 12px;
   font-size: 21px;
   line-height: 1.4;
+  white-space: pre-line;
+}
+
+.chat-confirmacao {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-confirmacao button {
+  border: 1px solid #7A3E46;
+  border-radius: 4px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.chat-confirmar {
+  background-color: #7A3E46;
+  color: #fff;
+}
+
+.chat-cancelar {
+  background-color: #fff;
+  color: #7A3E46;
 }
 
 .chat-mensagem.cliente {
