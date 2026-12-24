@@ -28,6 +28,13 @@ describe('ChatWidget', () => {
     expect(component).toBeTruthy();
   });
 
+  it('avisa que a conversa é registrada', () => {
+    component.alternarAberto();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.chat-aviso').textContent).toContain('90 dias');
+  });
+
   it('informa a falha da remoção e sai do estado "Digitando..."', () => {
     component.mensagemAtual = 'remova a calça';
     component.enviar();

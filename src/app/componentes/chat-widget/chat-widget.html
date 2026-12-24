@@ -6,6 +6,7 @@
   @if (aberto()) {
     <div class="chat-janela">
       <div class="chat-cabecalho">Assistente Peças BR</div>
+      <div class="chat-aviso">As conversas são registradas por até 90 dias para atendimento e auditoria.</div>
 
       <div class="chat-mensagens">
         @for (msg of mensagens(); track $index) {
