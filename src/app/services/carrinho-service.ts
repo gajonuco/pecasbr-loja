@@ -133,31 +133,6 @@ export class CarrinhoService {
     return removido;
   }
 
-  /** Uma linha de texto por produto e variação, com as unidades somadas. */
-  public descreverItens(): string[] {
-    const quantidades = new Map<string, number>();
-
-    for (const item of this.lerPedido()?.itensPedido ?? []) {
-      const variacao = [item.corEscolhida, item.tamanhoEscolhido].filter(Boolean).join(', ');
-      const descricao = variacao ? `${item.peca.nome} (${variacao})` : item.peca.nome;
-      quantidades.set(descricao, (quantidades.get(descricao) ?? 0) + item.qtdtItem);
-    }
-
-    return [...quantidades].map(([descricao, quantidade]) => `${quantidade}x ${descricao}`);
-  }
-
-  /** Remove todos os itens em uma única gravação. */
-  public esvaziar(): void {
-    const pedido = this.lerPedido();
-    if (!pedido) {
-      return;
-    }
-
-    pedido.itensPedido = [];
-    pedido.valorTotal = 0;
-    this.salvar(pedido);
-  }
-
   private confere(valorDoItem?: string, filtro?: string | null): boolean {
     return !filtro?.trim() || this.normalizar(valorDoItem) === this.normalizar(filtro);
   }
@@ -182,5 +157,30 @@ export class CarrinhoService {
   private salvar(pedido: Pedido): void {
     localStorage.setItem('AdicionarCarrinho', JSON.stringify(pedido));
     this.atualizarQuantidade(pedido.itensPedido.length);
+  }
+
+    /** Uma linha de texto por produto e variação, com as unidades somadas. */
+  public descreverItens(): string[] {
+    const quantidades = new Map<string, number>();
+
+    for (const item of this.lerPedido()?.itensPedido ?? []) {
+      const variacao = [item.corEscolhida, item.tamanhoEscolhido].filter(Boolean).join(', ');
+      const descricao = variacao ? `${item.peca.nome} (${variacao})` : item.peca.nome;
+      quantidades.set(descricao, (quantidades.get(descricao) ?? 0) + item.qtdtItem);
+    }
+
+    return [...quantidades].map(([descricao, quantidade]) => `${quantidade}x ${descricao}`);
+  }
+
+  /** Remove todos os itens em uma única gravação. */
+  public esvaziar(): void {
+    const pedido = this.lerPedido();
+    if (!pedido) {
+      return;
+    }
+
+    pedido.itensPedido = [];
+    pedido.valorTotal = 0;
+    this.salvar(pedido);
   }
 }
