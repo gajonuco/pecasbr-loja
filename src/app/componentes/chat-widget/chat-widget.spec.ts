@@ -1,8 +1,9 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { ChatWidget } from './chat-widget';
+import { TEMPO_LIMITE_AGENTE_MS } from '../../services/agente-service';
 
 describe('ChatWidget', () => {
   let component: ChatWidget;
@@ -135,6 +136,18 @@ describe('ChatWidget', () => {
     expect(component.confirmacaoPendente()).toBeNull();
     expect(mensagemApi().request.body.resultadosAcao[0].detalhe).toBe('O carrinho já está vazio.');
   });
+
+  it('libera o chat quando a API demora demais', fakeAsync(() => {
+    component.mensagemAtual = 'oi';
+    component.enviar();
+    const requisicao = mensagemApi();
+
+    tick(TEMPO_LIMITE_AGENTE_MS);
+
+    expect(requisicao.cancelled).toBeTrue();
+    expect(component.carregando()).toBeFalse();
+    expect(component.mensagens().at(-1)!.texto).toContain('Não consegui processar');
+  }));
 
   it('não fica preso quando a API não devolve texto nem ação', () => {
     component.mensagemAtual = 'oi';
