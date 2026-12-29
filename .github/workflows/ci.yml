@@ -31,3 +31,36 @@ jobs:
 
       - name: Testes
         run: npm test -- --watch=false --browsers=ChromeHeadless
+
+      - name: Empacotar
+        run: tar -czf pacote.tar.gz -C dist/oficina_mecanica/browser .
+
+      - name: Guardar o pacote
+        uses: actions/upload-artifact@v7
+        with:
+          name: pacote
+          path: pacote.tar.gz
+          retention-days: 3
+
+  deploy:
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ATIVO == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: producao
+      cancel-in-progress: false
+    steps:
+      - name: Baixar o pacote
+        uses: actions/download-artifact@v8
+        with:
+          name: pacote
+
+      - name: Publicar no servidor
+        env:
+          CHAVE: ${{ secrets.SSH_PRIVATE_KEY }}
+          SERVIDOR: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$CHAVE" > ~/.ssh/deploy)
+          printf '%s\n' "$SERVIDOR" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes deploy@147.79.110.97 < pacote.tar.gz
